@@ -97,6 +97,31 @@ docker build -t i-upmath-me:local .
 docker run --rm -p 8080:80 i-upmath-me:local
 ```
 
+### Verify both Docker architectures without touching a deployment
+
+With Docker Buildx and Trivy installed, run:
+
+```bash
+./scripts/verify-multiarch.sh amd64
+./scripts/verify-multiarch.sh arm64
+```
+
+Both commands build local images only. Each starts a fresh container without a
+published port, external network, or production volumes, checks math, Chinese
+and TikZ output and cache behavior, and gates on HIGH/CRITICAL image findings.
+Use a native ARM64 Docker host for final ARM acceptance; on an Apple Silicon Mac
+Docker may emulate AMD64, so use a native AMD64 host as well for performance or
+native-runtime comparisons. A clean scan is not proof that no vulnerability exists;
+it covers components the scanner recognizes. In particular, review TeX Live
+advisories separately for the standalone binaries.
+
+The container exposes TeX binaries through `/opt/texlive/bin/` on both platforms.
+With a manual install, adjust `TEX_PATH` in `config.php` to your local TeX bin
+directory. The container builds the same final TeX Live 2025 package selection on
+each architecture (based on the previous upstream profile), not a portable copy
+of the upstream amd64 binary tree. Keep the release and installer checksum in
+`docker/install-texlive.sh` in sync when updating TeX Live.
+
 ---
 
 ## Manual installation

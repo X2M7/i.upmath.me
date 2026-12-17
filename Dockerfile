@@ -1,6 +1,13 @@
-FROM ghcr.io/parpalak/upmath-texlive-docker:2025.0.1 AS texlive
+# syntax=docker/dockerfile:1
+ARG DEBIAN_IMAGE=debian:13-slim@sha256:f6b08b09a05725f9431502d3b5714f5c4576e82c1a84fa1debe0c24a7e0c3ec4
+FROM ${DEBIAN_IMAGE} AS texlive
+ARG TARGETARCH
+COPY docker/texlive.profile docker/install-texlive.sh /tmp/
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates curl wget gnupg ghostscript perl xz-utils \
+    && /bin/sh /tmp/install-texlive.sh "$TARGETARCH" /tmp/texlive.profile
 
-FROM debian:13-slim@sha256:f6b08b09a05725f9431502d3b5714f5c4576e82c1a84fa1debe0c24a7e0c3ec4
+FROM ${DEBIAN_IMAGE}
 
 ARG PHP_MIN_VERSION=8.4.27-1~deb13u1
 
@@ -14,6 +21,7 @@ HEALTHCHECK --interval=30s --timeout=3s --start-period=30s --retries=3 \
 WORKDIR /var/www/i.upmath.me
 
 COPY --from=texlive /usr/local/texlive /usr/local/texlive
+COPY --from=texlive /opt/texlive /opt/texlive
 
 ARG DEBIAN_FRONTEND=noninteractive
 
@@ -72,9 +80,10 @@ RUN mkdir -p logs tex_logs tmp www/_cache www/_error /var/run/php-fpm \
     && chown -R www-data:www-data logs tex_logs tmp www/_cache www/_error /var/run/php-fpm \
     && chmod 0750 logs tex_logs tmp www/_cache www/_error /var/run/php-fpm
 
-RUN cp config.php.dist config.php  \
-    && tlversion=$(cat /usr/local/texlive/20*/release-texlive.txt | head -n 1 | awk '{ print $5 }') \
-    && sed -i "s/\${tlversion}/${tlversion}/g" config.php
+RUN cp config.php.dist config.php \
+    && /opt/texlive/bin/latex --version \
+    && /opt/texlive/bin/dvisvgm --version \
+    && /opt/texlive/bin/kpsewhich CJKutf8.sty esvect.sty tikz.sty
 RUN cp docker/nginx.conf /etc/nginx/nginx.conf \
     && nginx -t -c /etc/nginx/nginx.conf
 RUN cp docker/www.conf /etc/php/8.4/fpm/pool.d/www.conf \

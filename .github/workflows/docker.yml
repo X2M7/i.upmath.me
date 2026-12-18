@@ -8,11 +8,15 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: native-docker-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   validate:
     name: Docker (${{ matrix.arch }})
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 45
+    timeout-minutes: 150
     strategy:
       fail-fast: false
       matrix:
@@ -35,3 +39,37 @@ jobs:
         env:
           TEST_ARCH: ${{ matrix.arch }}
         run: bash scripts/verify-container.sh upmath-ci:verify "$TEST_ARCH"
+      - name: Capture vulnerability report for the tested image
+        env:
+          TEST_ARCH: ${{ matrix.arch }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          case "$TEST_ARCH" in
+            amd64) suffix=64bit; digest=c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6 ;;
+            arm64) suffix=ARM64; digest=fd74c0251b136a68532f1cdbe38c3a52c2da1b4f11b0b81f643babfbc36ca595 ;;
+            *) exit 1 ;;
+          esac
+          mkdir -p security-report "$RUNNER_TEMP/upmath-trivy"
+          archive="trivy_0.77.0_Linux-$suffix.tar.gz"
+          curl --fail --show-error --silent --location --retry 3 \
+            --proto '=https' --proto-redir '=https' \
+            "https://github.com/aquasecurity/trivy/releases/download/v0.77.0/$archive" \
+            --output "$RUNNER_TEMP/$archive"
+          printf '%s  %s\n' "$digest" "$RUNNER_TEMP/$archive" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP/upmath-trivy" trivy
+          docker image inspect -f '{{.Id}} {{.Os}}/{{.Architecture}}' upmath-ci:verify > security-report/image-id.txt
+          git rev-parse HEAD > security-report/commit.txt
+          # Record, don't suppress, findings. Release remains a separate review gate.
+          "$RUNNER_TEMP/upmath-trivy/trivy" image --image-src docker --ignorefile /dev/null \
+            --scanners vuln --severity HIGH,CRITICAL --exit-code 0 --timeout 15m \
+            --format json --output security-report/trivy.json upmath-ci:verify
+          count=$(jq '[.Results[].Vulnerabilities[]?.VulnerabilityID] | unique | length' security-report/trivy.json)
+          printf 'Raw distinct HIGH/CRITICAL findings: %s (review before release)\n' "$count" >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload image-specific evidence
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: upmath-security-${{ matrix.arch }}
+          path: security-report/
+          if-no-files-found: error
+          retention-days: 14

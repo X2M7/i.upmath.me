@@ -80,13 +80,21 @@ Before replacing an existing container without these mounts, back up and migrate
 its cache directories. Keep the previous container/image until the replacement
 passes checks. Do not clear the entire CDN cache as part of a routine deployment.
 
-The Docker workflow runs cache regressions before publishing. To repeat them in
-an isolated test container (the fixtures modify its cache):
+The native Docker CI checks the homepage, generated JavaScript and cache
+behavior in isolated containers, and saves raw vulnerability scan results for
+the exact images it verifies. It does not publish or deploy. To repeat the
+HTTP checks against a disposable test container (the fixture writes its cache):
 
 ```bash
+docker exec upmath-test node test/http-delivery-smoke.mjs
 docker exec --user www-data upmath-test php test/cache-fixture.php
-docker exec upmath-test node test/cache-smoke.mjs http://127.0.0.1
+docker exec upmath-test node test/cache-contract-smoke.mjs http://127.0.0.1
 ```
+
+A separate release must pass the security review against its exact image
+digests. If the image is rebuilt, rerun the checks and scan it again; package
+repositories may have changed since PR CI. Verify the versioned index and both
+platform manifests in each destination before advancing any floating tag.
 
 ### Build locally (optional)
 

@@ -32,5 +32,8 @@ docker exec --user www-data "$c" php test/xml-functional.php
 docker exec --user www-data "$c" php test/jpeg-smoke.php
 docker exec "$c" node test/multiarch-render-smoke.mjs
 docker exec "$c" node test/raster-render-smoke.mjs
+docker exec "$c" node test/http-delivery-smoke.mjs
+docker exec --user www-data "$c" php test/cache-fixture.php
+docker exec "$c" node test/cache-contract-smoke.mjs http://127.0.0.1
 docker stop --time 10 "$c" >/dev/null
 [[ "$(docker inspect -f '{{.State.ExitCode}}' "$c")" = 0 ]]

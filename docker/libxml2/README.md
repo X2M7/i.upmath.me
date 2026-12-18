@@ -14,3 +14,12 @@ review the new official package before changing pins or removing the backports.
 - The runtime does not build or ship the Python bindings affected by CVE-2026-74860.
 - Debian's advisory scanner may still report these CVEs for this local build.
   No advisory is suppressed. Passing functional checks is not a release approval.
+
+## SVG dependency note
+
+SVGO 4.1.0 still requests css-what 7 directly and through css-select. On Node
+24 the application pins css-what 8.1.0 for those paths, which makes Yarn Classic
+print an explicit range warning. The audit is not suppressed. Normal selector,
+SVG viewBox, and native rendering regressions cover the adapter while upstream
+does not yet declare the patched range. Remove the override once a compatible
+SVGO release resolves css-what to a fixed version without it.

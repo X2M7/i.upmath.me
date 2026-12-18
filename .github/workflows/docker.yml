@@ -16,7 +16,8 @@ jobs:
   validate:
     name: Docker (${{ matrix.arch }})
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 150
+    # The full frozen TeX archive took over 150 minutes on the x86 runner.
+    timeout-minutes: ${{ matrix.arch == 'amd64' && 270 || 150 }}
     strategy:
       fail-fast: false
       matrix:

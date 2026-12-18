@@ -1,0 +1,36 @@
+#!/bin/bash
+set -euo pipefail
+image=$1
+arch=$2
+[[ "$(docker image inspect -f '{{.Os}}/{{.Architecture}}' "$image")" = "linux/$arch" ]]
+c=$(docker run --pull never --detach --network none "$image")
+cleanup() {
+    local rc=$?
+    if ((rc)); then docker logs "$c" || true; fi
+    docker rm -f "$c" >/dev/null 2>&1 || true
+}
+trap cleanup EXIT
+
+healthy=false
+for ((i=0;i<75;i++)); do
+    state=$(docker inspect --format '{{.State.Status}}/{{.State.Health.Status}}' "$c")
+    if [[ "$state" == running/healthy ]]; then healthy=true; break; fi
+    [[ "$state" == running/* ]] || break
+    sleep 2
+done
+[[ "$healthy" == true ]]
+docker exec "$c" sh -ec '
+    test "$(cat /proc/1/comm)" = tini
+    test "$(/opt/texlive/bin/dvisvgm --version)" = "dvisvgm 3.7"
+    test "$(dpkg-query -W -f="\${Version}" libxml2)" = "2.12.7+dfsg+really2.9.14-2.1+deb13u3+upmath2"
+    test -z "$(dpkg --audit)"
+    if command -v python3 >/dev/null; then exit 1; fi
+    test -z "$(find /usr /opt -type f -name "libxml2mod*" -print)"
+    php -r "\$m = file_get_contents(\"/proc/self/maps\"); if (!str_contains(\$m, \"/libxml2.so.2.\")) exit(1);"
+'
+docker exec --user www-data "$c" php test/xml-functional.php
+docker exec --user www-data "$c" php test/jpeg-smoke.php
+docker exec "$c" node test/multiarch-render-smoke.mjs
+docker exec "$c" node test/raster-render-smoke.mjs
+docker stop --time 10 "$c" >/dev/null
+[[ "$(docker inspect -f '{{.State.ExitCode}}' "$c")" = 0 ]]

@@ -119,7 +119,9 @@ The container exposes TeX binaries through `/opt/texlive/bin/` on both platforms
 With a manual install, adjust `TEX_PATH` in `config.php` to your local TeX bin
 directory. The container builds the same final TeX Live 2025 package selection on
 each architecture (based on the previous upstream profile), not a portable copy
-of the upstream amd64 binary tree. Keep the release and installer checksum in
+of the upstream amd64 binary tree. The Docker image replaces the bundled DVI-to-SVG
+converter with a source-built dvisvgm 3.7 on both platforms, pinned by SHA-256.
+Keep the release and installer checksum in
 `docker/install-texlive.sh` in sync when updating TeX Live.
 
 ---
@@ -133,7 +135,7 @@ of the upstream amd64 binary tree. Keep the release and installer checksum in
 3. `php-fpm`. `proc_open()` must be enabled.
 4. Node.js and frontend tools: `npm`, `yarn`, `grunt-cli`.
 5. `ghostscript` (used internally by `dvisvgm` TeX component).
-6. Optional utilities for PNG: `rsvg-convert`, `optipng`, `pngout`. Install them or disable PNG support in code.
+6. Raster output: install `rsvg-convert` for PNG and JPEG, and enable PHP GD with JPEG support for JPEG output. `optipng` and `pngout` are optional PNG optimizers.
 
 ### Installation steps
 

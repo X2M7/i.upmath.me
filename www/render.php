@@ -32,7 +32,6 @@ define('LATEX_COMMAND', TEX_PATH . 'latex');
 define('DVISVG_COMMAND', TEX_PATH . 'dvisvgm %1$s -o %1$s.svg -n --exact -v0 --relative --zoom=' . OUTER_SCALE);
 // define('DVIPNG_COMMAND', TEX_PATH . 'dvipng -T tight %1$s -o %1$s.png -D ' . (96 * OUTER_SCALE)); // outdated
 define('SVG2PNG_COMMAND', '/usr/bin/rsvg-convert %1$s -d 96 -p 96 -b white'); // stdout
-define('SVG2JPG_COMMAND', '/usr/bin/rsvg-convert %1$s -d 288 -p 288 -b white -f png | /usr/bin/convert png:- -quality 98 jpg:-'); // stdout
 
 function error400($error = 'Invalid formula')
 {
@@ -47,7 +46,7 @@ header('X-Powered-By: Upmath Latex Renderer');
 
 $templater = new Templater(TPL_DIR);
 $pngConverter = new PngConverter(SVG2PNG_COMMAND);
-$jpgConverter = new JpgConverter(SVG2JPG_COMMAND);
+$jpgConverter = new JpgConverter();
 $renderer     = new Renderer($templater, TMP_DIR, TEX_PATH, LATEX_COMMAND, DVISVG_COMMAND);
 $renderer
     ->setPngConverter($pngConverter)

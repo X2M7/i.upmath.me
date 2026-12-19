@@ -25,6 +25,11 @@ docker exec "$c" sh -ec '
     test "$(dpkg-query -W -f="\${Version}" libxml2)" = "2.12.7+dfsg+really2.9.14-2.1+deb13u3+upmath2"
     test -z "$(dpkg --audit)"
     if command -v python3 >/dev/null; then exit 1; fi
+    test "$(dpkg-query -W -f="\${Version}" libexpat1)" = "2.11.0-2+upmath1"
+    ldd /usr/bin/rsvg-convert | grep -q "libexpat.so.1 => /"
+    test "$(dpkg-query -W -f="\${Version}" libfontenc1)" = "1:1.1.10-1"
+    test "$(dpkg-query -W -f="\${Version}" libxrender1)" = "1:0.9.13-1"
+    test "$(dpkg-query -W -f="\${Version}" libtiff6)" = "4.7.2-1+upmath1"
     test -z "$(find /usr /opt -type f -name "libxml2mod*" -print)"
     php -r "\$m = file_get_contents(\"/proc/self/maps\"); if (!str_contains(\$m, \"/libxml2.so.2.\")) exit(1);"
 '

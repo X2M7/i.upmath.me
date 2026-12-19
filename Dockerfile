@@ -70,6 +70,26 @@ COPY docker/ncurses/ /inputs/
 RUN /bin/sh /inputs/fetch-debian.sh
 RUN --network=none /bin/sh /inputs/build-package.sh
 
+FROM ${DEBIAN_IMAGE} AS stable_security_source
+COPY docker/debian-security/ /inputs/
+
+FROM stable_security_source AS acl_security
+RUN /bin/sh /inputs/fetch.sh acl
+RUN --network=none /bin/sh /inputs/build.sh acl
+
+FROM stable_security_source AS x11_security
+RUN /bin/sh /inputs/fetch.sh x11
+RUN --network=none /bin/sh /inputs/build.sh x11
+
+FROM ${DEBIAN_IMAGE} AS sqlite_security
+COPY docker/sqlite-security/ /inputs/
+RUN /bin/sh /inputs/fetch-debian.sh
+RUN --network=none /bin/sh /inputs/build-package.sh
+
+FROM stable_security_source AS util_linux_security
+RUN /bin/sh /inputs/fetch.sh util-linux
+RUN --network=none /bin/sh /inputs/build.sh util-linux
+
 FROM ${DEBIAN_IMAGE}
 
 ARG PHP_MIN_VERSION=8.4.29-1~deb13u1
@@ -91,12 +111,16 @@ ARG DEBIAN_FRONTEND=noninteractive
 # Install current Debian security updates; exact pinning would prevent future fixes.
 # PHP-FPM accepts a tmpfiles provider; the container does not boot systemd.
 # hadolint ignore=DL3008
-RUN --mount=type=bind,from=libxml_patch,source=/out,target=/tmp/libxml_patch,readonly --mount=type=bind,from=expat_patch,source=/out,target=/tmp/expat_patch,readonly --mount=type=bind,from=xorg_security,source=/out,target=/tmp/xorg_security,readonly --mount=type=bind,from=tiff_security,source=/out,target=/tmp/tiff_security,readonly --mount=type=bind,from=ncurses_security,source=/out,target=/tmp/ncurses_security,readonly \
+RUN --mount=type=bind,from=libxml_patch,source=/out,target=/tmp/libxml_patch,readonly --mount=type=bind,from=expat_patch,source=/out,target=/tmp/expat_patch,readonly --mount=type=bind,from=xorg_security,source=/out,target=/tmp/xorg_security,readonly --mount=type=bind,from=tiff_security,source=/out,target=/tmp/tiff_security,readonly --mount=type=bind,from=ncurses_security,source=/out,target=/tmp/ncurses_security,readonly --mount=type=bind,from=acl_security,source=/out,target=/tmp/acl_security,readonly --mount=type=bind,from=x11_security,source=/out,target=/tmp/x11_security,readonly --mount=type=bind,from=sqlite_security,source=/out,target=/tmp/sqlite_security,readonly --mount=type=bind,from=util_linux_security,source=/out,target=/tmp/util_linux_security,readonly \
     (cd /tmp/libxml_patch && sha256sum -c libxml2-patched.sha256) \
     && (cd /tmp/expat_patch && sha256sum -c libexpat1-patched.sha256) \
     && (cd /tmp/xorg_security && sha256sum -c xorg-packages.sha256) \
     && (cd /tmp/tiff_security && sha256sum -c libtiff6-patched.sha256) \
     && (cd /tmp/ncurses_security && sha256sum -c ncurses.sha256) \
+    && (cd /tmp/acl_security && sha256sum -c packages.sha256) \
+    && (cd /tmp/x11_security && sha256sum -c packages.sha256) \
+    && (cd /tmp/sqlite_security && sha256sum -c sqlite-package.sha256) \
+    && (cd /tmp/util_linux_security && sha256sum -c packages.sha256) \
     && apt-get -o APT::Update::Error-Mode=any update \
     && apt-get upgrade -y \
     && apt-get install -y --no-install-recommends \
@@ -109,6 +133,11 @@ RUN --mount=type=bind,from=libxml_patch,source=/out,target=/tmp/libxml_patch,rea
     /tmp/tiff_security/libtiff6-patched.deb \
     /tmp/ncurses_security/libncursesw6.deb /tmp/ncurses_security/libtinfo6.deb \
     /tmp/ncurses_security/ncurses-base.deb /tmp/ncurses_security/ncurses-bin.deb \
+    /tmp/acl_security/libacl1.deb /tmp/x11_security/libx11-6.deb /tmp/x11_security/libx11-data.deb \
+    /tmp/sqlite_security/libsqlite3-0-rebuilt.deb \
+    /tmp/util_linux_security/bsdutils.deb /tmp/util_linux_security/libblkid1.deb /tmp/util_linux_security/liblastlog2-2.deb \
+    /tmp/util_linux_security/libmount1.deb /tmp/util_linux_security/libsmartcols1.deb /tmp/util_linux_security/libuuid1.deb \
+    /tmp/util_linux_security/login.deb /tmp/util_linux_security/util-linux.deb \
     /tmp/expat_patch/libexpat1-patched.deb \
     /tmp/libxml_patch/libxml2-patched.deb \
     php8.4-curl \

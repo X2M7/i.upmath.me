@@ -35,6 +35,22 @@ docker exec "$c" sh -ec '
     done
     infocmp rxvt-unicode >/dev/null
     infocmp rxvt-unicode-256color >/dev/null
+    test "$(dpkg-query -W -f="\${Version}" libacl1)" = "2.4.0-1+upmath1"
+    for p in libx11-6 libx11-data; do
+        test "$(dpkg-query -W -f="\${Version}" "$p")" = "2:1.8.12-1+upmath1"
+    done
+    ldd /usr/bin/rsvg-convert | grep -q "libX11.so.6 => /"
+    test "$(dpkg-query -W -f="\${Version}" libsqlite3-0)" = "3.55.0-1"
+    ldd /usr/lib/*/liblastlog2.so.2 | grep -q "libsqlite3.so.0 => /"
+    for p in libblkid1 liblastlog2-2 libmount1 libsmartcols1 libuuid1 util-linux; do
+        test "$(dpkg-query -W -f="\${Version}" "$p")" = "2.42.4-1+upmath1"
+    done
+    test "$(dpkg-query -W -f="\${Version}" bsdutils)" = "1:2.42.4-1+upmath1"
+    test "$(dpkg-query -W -f="\${Version}" login)" = "1:4.16.0-2+really2.42.4-1+upmath1"
+    test "$(nsenter --version)" = "nsenter from util-linux 2.42.4"
+    findmnt --version >/dev/null
+    if command -v mount >/dev/null || command -v umount >/dev/null; then exit 1; fi
+    test -z "$(dpkg -V libacl1 libx11-6 libx11-data libexpat1 libtiff6 libfontenc1 libxrender1 libsqlite3-0)"
     # These findings originate in a source package but refer to programs
     # and modules that are not shipped in the final runtime image.
     test -z "$(find /usr /opt /var/www \( -type f -o -type l \) \( -name dpkg-source -o -name systemd-homed -o -name krb5kdc -o -name cupsd -o -path "*/cups/backend/ipp" -o -path "*/cups/backend/ipps" -o -path "*/Archive/Tar.pm" -o -path "*/Archive/Tar/*" \) -print)"

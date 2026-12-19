@@ -27,6 +27,28 @@ def fixed_xml: .PkgName == "libxml2"
   and .InstalledVersion == "2.12.7+dfsg+really2.9.14-2.1+deb13u3+upmath2"
   and (.VulnerabilityID | IN("CVE-2026-6653","CVE-2026-74860","CVE-2026-86138",
                              "CVE-2026-86140","CVE-2026-86142","CVE-2026-86143","CVE-2026-86144"));
+# Package builds retain their exact source versions and patch metadata.
+# The native runtime verifier checks these same binary package versions.
+def verified_backport:
+  ((.VulnerabilityID | IN("CVE-2026-113351","CVE-2026-115506","CVE-2026-117610","CVE-2026-118370","CVE-2026-137992"))
+    and .PkgName == "libexpat1" and .InstalledVersion == "2.11.0-2+upmath1")
+  or (.VulnerabilityID == "CVE-2025-69720"
+    and (.PkgName | IN("libncursesw6","libtinfo6","ncurses-base","ncurses-bin"))
+    and .InstalledVersion == "6.6+20251231-1+upmath1")
+  or (.VulnerabilityID == "CVE-2026-109908" and .PkgName == "libfontenc1" and .InstalledVersion == "1:1.1.10-1")
+  or (.VulnerabilityID == "CVE-2026-88807" and .PkgName == "libxrender1" and .InstalledVersion == "1:0.9.13-1")
+  or (.VulnerabilityID == "CVE-2026-52490" and .PkgName == "libtiff6" and .InstalledVersion == "4.7.2-1+upmath1")
+  or (.VulnerabilityID == "CVE-2026-54369" and .PkgName == "libacl1" and .InstalledVersion == "2.4.0-1+upmath1")
+  or (.VulnerabilityID == "CVE-2026-88806" and (.PkgName | IN("libx11-6","libx11-data")) and .InstalledVersion == "2:1.8.12-1+upmath1")
+  or ((.VulnerabilityID | IN("CVE-2026-119373","CVE-2026-119374","CVE-2026-119379","CVE-2026-119586"))
+    and .PkgName == "libsqlite3-0" and .InstalledVersion == "3.55.0-1")
+  or ((.VulnerabilityID | IN("CVE-2026-76642","CVE-2026-78408","CVE-2026-78409","CVE-2026-78410"))
+    and (
+      ((.PkgName | IN("libblkid1","liblastlog2-2","libmount1","libsmartcols1","libuuid1","util-linux"))
+        and .InstalledVersion == "2.42.4-1+upmath1")
+      or (.PkgName == "bsdutils" and .InstalledVersion == "1:2.42.4-1+upmath1")
+      or (.PkgName == "login" and .InstalledVersion == "1:4.16.0-2+really2.42.4-1+upmath1")
+    ));
 def omitted_program:
   (.VulnerabilityID == "CVE-2026-91094" and .PkgName == "dpkg"
     and .InstalledVersion == "1.22.22")
@@ -43,12 +65,16 @@ def omitted_program:
 [
   .Results[] as $result
   | $result.Vulnerabilities[]? as $v
-  | select((
-    $result.Class == "os-pkgs" and $result.Type == "debian"
-    and ($v | fixed_xml or omitted_program)
-  ) | not)
-  | $v | {VulnerabilityID, PkgName, InstalledVersion, Severity}
-] | unique' "$dir/trivy.json" > "$dir/unresolved.json"
+  | ($v | {VulnerabilityID, PkgName, InstalledVersion, Severity})
+  + {disposition: (
+      if $result.Class != "os-pkgs" or $result.Type != "debian" then "unresolved"
+      elif ($v | fixed_xml) then "prior-libxml2-evidence"
+      elif ($v | verified_backport) then "verified-source-build"
+      elif ($v | omitted_program) then "component-absent-in-final-runtime"
+      else "unresolved"
+      end)}
+] | unique' "$dir/trivy.json" > "$dir/dispositions.json"
+jq '[.[] | select(.disposition == "unresolved")]' "$dir/dispositions.json" > "$dir/unresolved.json"
 if ! jq -e 'length == 0' "$dir/unresolved.json" >/dev/null; then
   cat "$dir/unresolved.json"
   exit 1

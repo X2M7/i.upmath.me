@@ -67,7 +67,13 @@ jobs:
             --format json --output security-report/trivy.json upmath-ci:verify
           count=$(jq '[.Results[].Vulnerabilities[]?.VulnerabilityID] | unique | length' security-report/trivy.json)
           printf 'Raw distinct HIGH/CRITICAL findings: %s (review before release)\n' "$count" >> "$GITHUB_STEP_SUMMARY"
+      - name: Enforce the native image security gate
+        env:
+          TEST_ARCH: ${{ matrix.arch }}
+        shell: bash
+        run: bash scripts/gate-native-scan.sh security-report "$TEST_ARCH" "$(git rev-parse HEAD)"
       - name: Upload image-specific evidence
+        if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: upmath-security-${{ matrix.arch }}

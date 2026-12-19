@@ -47,6 +47,13 @@ RUN /bin/sh /inputs/fetch-debian.sh
 RUN --network=none /bin/bash /inputs/build-package.sh \
     && cd /out && sha256sum libxml2-patched.deb > libxml2-patched.sha256
 
+# Reviewable source backport: pin Debian source, rebuild against trixie
+# tooling, and apply the additional upstream Expat fix before compilation.
+FROM ${DEBIAN_IMAGE} AS expat_patch
+COPY docker/expat/ /inputs/
+RUN /bin/sh /inputs/fetch-debian.sh
+RUN --network=none /bin/sh /inputs/build-package.sh
+
 FROM ${DEBIAN_IMAGE}
 
 ARG PHP_MIN_VERSION=8.4.29-1~deb13u1
@@ -68,8 +75,9 @@ ARG DEBIAN_FRONTEND=noninteractive
 # Install current Debian security updates; exact pinning would prevent future fixes.
 # PHP-FPM accepts a tmpfiles provider; the container does not boot systemd.
 # hadolint ignore=DL3008
-RUN --mount=type=bind,from=libxml_patch,source=/out,target=/tmp/libxml_patch,readonly \
+RUN --mount=type=bind,from=libxml_patch,source=/out,target=/tmp/libxml_patch,readonly --mount=type=bind,from=expat_patch,source=/out,target=/tmp/expat_patch,readonly \
     (cd /tmp/libxml_patch && sha256sum -c libxml2-patched.sha256) \
+    && (cd /tmp/expat_patch && sha256sum -c libexpat1-patched.sha256) \
     && apt-get -o APT::Update::Error-Mode=any update \
     && apt-get upgrade -y \
     && apt-get install -y --no-install-recommends \
@@ -78,6 +86,7 @@ RUN --mount=type=bind,from=libxml_patch,source=/out,target=/tmp/libxml_patch,rea
     nginx libnginx-mod-http-lua libnginx-mod-http-ndk \
     zip unzip \
     systemd-standalone-tmpfiles php8.4-fpm mount- \
+    /tmp/expat_patch/libexpat1-patched.deb \
     /tmp/libxml_patch/libxml2-patched.deb \
     php8.4-curl \
     php8.4-xml \
@@ -88,6 +97,7 @@ RUN --mount=type=bind,from=libxml_patch,source=/out,target=/tmp/libxml_patch,rea
     libkpathsea6 libpotrace0 libwoff1 libxxhash0 libbrotli1 libfreetype6 libstdc++6 \
     tini \
     && dpkg-query -W libxml2 | grep -F "2.12.7+dfsg+really2.9.14-2.1+deb13u3+upmath2" \
+    && test "$(dpkg-query -W -f='${Version}' libexpat1)" = 2.11.0-2+upmath1 \
     && dpkg --audit \
     && php_version="$(dpkg-query -W -f='${Version}' php8.4-fpm)" \
     && if ! dpkg --compare-versions "$php_version" ge "$PHP_MIN_VERSION"; then echo "PHP package $php_version is older than required $PHP_MIN_VERSION" >&2; exit 1; fi \

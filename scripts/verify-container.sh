@@ -19,7 +19,9 @@ for ((i=0;i<75;i++)); do
     sleep 2
 done
 [[ "$healthy" == true ]]
-docker exec "$c" sh -ec '
+# The isolated fixture contains no user input or credentials. Trace assertions
+# so a failed package or linkage check is distinguishable from a render failure.
+docker exec "$c" sh -exc '
     test "$(cat /proc/1/comm)" = tini
     test "$(/opt/texlive/bin/dvisvgm --version)" = "dvisvgm 3.7"
     test "$(dpkg-query -W -f="\${Version}" libxml2)" = "2.12.7+dfsg+really2.9.14-2.1+deb13u3+upmath2"

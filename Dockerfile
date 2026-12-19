@@ -109,6 +109,7 @@ COPY --from=texlive /opt/texlive /opt/texlive
 ARG DEBIAN_FRONTEND=noninteractive
 
 # Install current Debian security updates; exact pinning would prevent future fixes.
+# Keep the audited SQLite/lastlog2 libraries from the base runtime through APT cleanup.
 # PHP-FPM accepts a tmpfiles provider; the container does not boot systemd.
 # hadolint ignore=DL3008
 RUN --mount=type=bind,from=libxml_patch,source=/out,target=/tmp/libxml_patch,readonly --mount=type=bind,from=expat_patch,source=/out,target=/tmp/expat_patch,readonly --mount=type=bind,from=xorg_security,source=/out,target=/tmp/xorg_security,readonly --mount=type=bind,from=tiff_security,source=/out,target=/tmp/tiff_security,readonly --mount=type=bind,from=ncurses_security,source=/out,target=/tmp/ncurses_security,readonly --mount=type=bind,from=acl_security,source=/out,target=/tmp/acl_security,readonly --mount=type=bind,from=x11_security,source=/out,target=/tmp/x11_security,readonly --mount=type=bind,from=sqlite_security,source=/out,target=/tmp/sqlite_security,readonly --mount=type=bind,from=util_linux_security,source=/out,target=/tmp/util_linux_security,readonly \
@@ -153,6 +154,7 @@ RUN --mount=type=bind,from=libxml_patch,source=/out,target=/tmp/libxml_patch,rea
     && test "$(dpkg-query -W -f='${Version}' libfontenc1)" = 1:1.1.10-1 \
     && test "$(dpkg-query -W -f='${Version}' libxrender1)" = 1:0.9.13-1 \
     && test "$(dpkg-query -W -f='${Version}' libtiff6)" = 4.7.2-1+upmath1 \
+    && apt-mark manual libsqlite3-0 liblastlog2-2 \
     && dpkg --audit \
     && php_version="$(dpkg-query -W -f='${Version}' php8.4-fpm)" \
     && if ! dpkg --compare-versions "$php_version" ge "$PHP_MIN_VERSION"; then echo "PHP package $php_version is older than required $PHP_MIN_VERSION" >&2; exit 1; fi \
@@ -176,6 +178,8 @@ RUN composer install --no-dev --no-interaction --no-progress --prefer-dist --opt
     && composer audit --locked --no-dev \
     && apt-get purge -y composer zip unzip php8.4-curl libcurl4t64 \
     && apt-get autoremove -y \
+    && test "$(dpkg-query -W -f='${Version}' libsqlite3-0)" = 3.55.0-1 \
+    && test "$(dpkg-query -W -f='${Version}' liblastlog2-2)" = 2.42.4-1+upmath1 \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/* /var/cache/apt/
 

@@ -80,13 +80,21 @@ Before replacing an existing container without these mounts, back up and migrate
 its cache directories. Keep the previous container/image until the replacement
 passes checks. Do not clear the entire CDN cache as part of a routine deployment.
 
-The Docker workflow runs cache regressions before publishing. To repeat them in
-an isolated test container (the fixtures modify its cache):
+The native Docker CI checks the homepage, generated JavaScript and cache
+behavior in isolated containers, and saves raw vulnerability scan results for
+the exact images it verifies. It does not publish or deploy. To repeat the
+HTTP checks against a disposable test container (the fixture writes its cache):
 
 ```bash
+docker exec upmath-test node test/http-delivery-smoke.mjs
 docker exec --user www-data upmath-test php test/cache-fixture.php
-docker exec upmath-test node test/cache-smoke.mjs http://127.0.0.1
+docker exec upmath-test node test/cache-contract-smoke.mjs http://127.0.0.1
 ```
+
+A separate release must pass the security review against its exact image
+digests. If the image is rebuilt, rerun the checks and scan it again; package
+repositories may have changed since PR CI. Verify the versioned index and both
+platform manifests in each destination before advancing any floating tag.
 
 ### Build locally (optional)
 
@@ -96,6 +104,33 @@ cd i.upmath.me
 docker build -t i-upmath-me:local .
 docker run --rm -p 8080:80 i-upmath-me:local
 ```
+
+### Verify both Docker architectures without touching a deployment
+
+With Docker Buildx and Trivy installed, run:
+
+```bash
+./scripts/verify-multiarch.sh amd64
+./scripts/verify-multiarch.sh arm64
+```
+
+Both commands build local images only. Each starts a fresh container without a
+published port, external network, or production volumes, checks math, Chinese
+and TikZ output and cache behavior, and gates on HIGH/CRITICAL image findings.
+Use a native ARM64 Docker host for final ARM acceptance; on an Apple Silicon Mac
+Docker may emulate AMD64, so use a native AMD64 host as well for performance or
+native-runtime comparisons. A clean scan is not proof that no vulnerability exists;
+it covers components the scanner recognizes. In particular, review TeX Live
+advisories separately for the standalone binaries.
+
+The container exposes TeX binaries through `/opt/texlive/bin/` on both platforms.
+With a manual install, adjust `TEX_PATH` in `config.php` to your local TeX bin
+directory. The container builds the same final TeX Live 2025 package selection on
+each architecture (based on the previous upstream profile), not a portable copy
+of the upstream amd64 binary tree. The Docker image replaces the bundled DVI-to-SVG
+converter with a source-built dvisvgm 3.7 on both platforms, pinned by SHA-256.
+Keep the release and installer checksum in
+`docker/install-texlive.sh` in sync when updating TeX Live.
 
 ---
 
@@ -108,7 +143,7 @@ docker run --rm -p 8080:80 i-upmath-me:local
 3. `php-fpm`. `proc_open()` must be enabled.
 4. Node.js and frontend tools: `npm`, `yarn`, `grunt-cli`.
 5. `ghostscript` (used internally by `dvisvgm` TeX component).
-6. Optional utilities for PNG: `rsvg-convert`, `optipng`, `pngout`. Install them or disable PNG support in code.
+6. Raster output: install `rsvg-convert` for PNG and JPEG, and enable PHP GD with JPEG support for JPEG output. `optipng` and `pngout` are optional PNG optimizers.
 
 ### Installation steps
 

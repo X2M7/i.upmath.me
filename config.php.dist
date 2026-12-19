@@ -6,7 +6,9 @@
  * External binaries
  */
 
-define('TEX_PATH', '/usr/local/texlive/${tlversion}/bin/x86_64-linux/');
+// The container provides this stable symlink. For a manual install, set an
+// absolute, space-free path to the local TeX binary directory, with a trailing slash.
+define('TEX_PATH', '/opt/texlive/bin/');
 define('SVGO_PATH', __DIR__ . '/node_modules/svgo/bin');
 
 /**

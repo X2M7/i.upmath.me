@@ -25,3 +25,7 @@ tests/_output/
 docker-compose.override.yml
 .git/
 .gitignore
+
+# Never copy generated rendering caches into the runtime image.
+www/_cache/
+www/_error/

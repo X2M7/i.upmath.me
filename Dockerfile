@@ -65,6 +65,11 @@ COPY docker/tiff/ /inputs/
 RUN /bin/sh /inputs/fetch-debian.sh
 RUN --network=none /bin/sh /inputs/build-package.sh
 
+FROM ${DEBIAN_IMAGE} AS ncurses_security
+COPY docker/ncurses/ /inputs/
+RUN /bin/sh /inputs/fetch-debian.sh
+RUN --network=none /bin/sh /inputs/build-package.sh
+
 FROM ${DEBIAN_IMAGE}
 
 ARG PHP_MIN_VERSION=8.4.29-1~deb13u1
@@ -86,11 +91,12 @@ ARG DEBIAN_FRONTEND=noninteractive
 # Install current Debian security updates; exact pinning would prevent future fixes.
 # PHP-FPM accepts a tmpfiles provider; the container does not boot systemd.
 # hadolint ignore=DL3008
-RUN --mount=type=bind,from=libxml_patch,source=/out,target=/tmp/libxml_patch,readonly --mount=type=bind,from=expat_patch,source=/out,target=/tmp/expat_patch,readonly --mount=type=bind,from=xorg_security,source=/out,target=/tmp/xorg_security,readonly --mount=type=bind,from=tiff_security,source=/out,target=/tmp/tiff_security,readonly \
+RUN --mount=type=bind,from=libxml_patch,source=/out,target=/tmp/libxml_patch,readonly --mount=type=bind,from=expat_patch,source=/out,target=/tmp/expat_patch,readonly --mount=type=bind,from=xorg_security,source=/out,target=/tmp/xorg_security,readonly --mount=type=bind,from=tiff_security,source=/out,target=/tmp/tiff_security,readonly --mount=type=bind,from=ncurses_security,source=/out,target=/tmp/ncurses_security,readonly \
     (cd /tmp/libxml_patch && sha256sum -c libxml2-patched.sha256) \
     && (cd /tmp/expat_patch && sha256sum -c libexpat1-patched.sha256) \
     && (cd /tmp/xorg_security && sha256sum -c xorg-packages.sha256) \
     && (cd /tmp/tiff_security && sha256sum -c libtiff6-patched.sha256) \
+    && (cd /tmp/ncurses_security && sha256sum -c ncurses.sha256) \
     && apt-get -o APT::Update::Error-Mode=any update \
     && apt-get upgrade -y \
     && apt-get install -y --no-install-recommends \
@@ -101,6 +107,8 @@ RUN --mount=type=bind,from=libxml_patch,source=/out,target=/tmp/libxml_patch,rea
     systemd-standalone-tmpfiles php8.4-fpm mount- \
     /tmp/xorg_security/libfontenc1-rebuilt.deb /tmp/xorg_security/libxrender1-rebuilt.deb \
     /tmp/tiff_security/libtiff6-patched.deb \
+    /tmp/ncurses_security/libncursesw6.deb /tmp/ncurses_security/libtinfo6.deb \
+    /tmp/ncurses_security/ncurses-base.deb /tmp/ncurses_security/ncurses-bin.deb \
     /tmp/expat_patch/libexpat1-patched.deb \
     /tmp/libxml_patch/libxml2-patched.deb \
     php8.4-curl \
@@ -137,7 +145,7 @@ COPY . .
 
 RUN composer install --no-dev --no-interaction --no-progress --prefer-dist --optimize-autoloader \
     && composer audit --locked --no-dev \
-    && apt-get purge -y composer zip unzip \
+    && apt-get purge -y composer zip unzip php8.4-curl libcurl4t64 \
     && apt-get autoremove -y \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/* /var/cache/apt/
@@ -152,6 +160,8 @@ RUN --mount=type=bind,from=node-build,source=/opt/node,target=/opt/node-build \
     && yarn cache clean \
     && rm -rf /tmp/yarn /root/.npm \
     && test "$(node --version)" = "v24.24.0" \
+    && ! command -v curl \
+    && test -z "$(find /usr /opt /var/www \( -type f -o -type l \) -name 'libcurl*.so*' -print)" \
     && ! command -v python3 \
     && ! command -v supervisord \
     && dpkg-query -W -f='${db:Status-Status}\n' systemd-standalone-tmpfiles | grep -qx installed \

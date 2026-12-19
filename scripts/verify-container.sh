@@ -30,6 +30,17 @@ docker exec "$c" sh -ec '
     test "$(dpkg-query -W -f="\${Version}" libfontenc1)" = "1:1.1.10-1"
     test "$(dpkg-query -W -f="\${Version}" libxrender1)" = "1:0.9.13-1"
     test "$(dpkg-query -W -f="\${Version}" libtiff6)" = "4.7.2-1+upmath1"
+    for p in libncursesw6 libtinfo6 ncurses-base ncurses-bin; do
+        test "$(dpkg-query -W -f="\${Version}" "$p" )" = "6.6+20251231-1+upmath1"
+    done
+    infocmp rxvt-unicode >/dev/null
+    infocmp rxvt-unicode-256color >/dev/null
+    # These findings originate in a source package but refer to programs
+    # and modules that are not shipped in the final runtime image.
+    test -z "$(find /usr /opt /var/www \( -type f -o -type l \) \( -name dpkg-source -o -name systemd-homed -o -name krb5kdc -o -name cupsd -o -path "*/cups/backend/ipp" -o -path "*/cups/backend/ipps" -o -path "*/Archive/Tar.pm" -o -path "*/Archive/Tar/*" \) -print)"
+    if perl -MArchive::Tar -e 1 >/dev/null 2>&1; then exit 1; fi
+    if command -v curl >/dev/null || php -m | grep -ixq curl; then exit 1; fi
+    test -z "$(find /usr /opt /var/www \( -type f -o -type l \) \( -name curl -o -name "libcurl*.so*" \) -print)"
     test -z "$(find /usr /opt -type f -name "libxml2mod*" -print)"
     php -r "\$m = file_get_contents(\"/proc/self/maps\"); if (!str_contains(\$m, \"/libxml2.so.2.\")) exit(1);"
 '

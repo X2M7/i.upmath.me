@@ -47,6 +47,49 @@ RUN /bin/sh /inputs/fetch-debian.sh
 RUN --network=none /bin/bash /inputs/build-package.sh \
     && cd /out && sha256sum libxml2-patched.deb > libxml2-patched.sha256
 
+# Reviewable source backport: pin Debian source, rebuild against trixie
+# tooling, and apply the additional upstream Expat fix before compilation.
+FROM ${DEBIAN_IMAGE} AS expat_patch
+COPY docker/expat/ /inputs/
+RUN /bin/sh /inputs/fetch-debian.sh
+RUN --network=none /bin/sh /inputs/build-package.sh
+
+# Rebuild the fixed Xorg libraries with stable binary build dependencies.
+FROM ${DEBIAN_IMAGE} AS xorg_security
+COPY docker/xorg-security/ /inputs/
+RUN /bin/sh /inputs/fetch-debian.sh
+RUN --network=none /bin/sh /inputs/build-package.sh
+
+FROM ${DEBIAN_IMAGE} AS tiff_security
+COPY docker/tiff/ /inputs/
+RUN /bin/sh /inputs/fetch-debian.sh
+RUN --network=none /bin/sh /inputs/build-package.sh
+
+FROM ${DEBIAN_IMAGE} AS ncurses_security
+COPY docker/ncurses/ /inputs/
+RUN /bin/sh /inputs/fetch-debian.sh
+RUN --network=none /bin/sh /inputs/build-package.sh
+
+FROM ${DEBIAN_IMAGE} AS stable_security_source
+COPY docker/debian-security/ /inputs/
+
+FROM stable_security_source AS acl_security
+RUN /bin/sh /inputs/fetch.sh acl
+RUN --network=none /bin/sh /inputs/build.sh acl
+
+FROM stable_security_source AS x11_security
+RUN /bin/sh /inputs/fetch.sh x11
+RUN --network=none /bin/sh /inputs/build.sh x11
+
+FROM ${DEBIAN_IMAGE} AS sqlite_security
+COPY docker/sqlite-security/ /inputs/
+RUN /bin/sh /inputs/fetch-debian.sh
+RUN --network=none /bin/sh /inputs/build-package.sh
+
+FROM stable_security_source AS util_linux_security
+RUN /bin/sh /inputs/fetch.sh util-linux
+RUN --network=none /bin/sh /inputs/build.sh util-linux
+
 FROM ${DEBIAN_IMAGE}
 
 ARG PHP_MIN_VERSION=8.4.29-1~deb13u1
@@ -66,10 +109,19 @@ COPY --from=texlive /opt/texlive /opt/texlive
 ARG DEBIAN_FRONTEND=noninteractive
 
 # Install current Debian security updates; exact pinning would prevent future fixes.
+# Keep the audited SQLite/lastlog2 libraries from the base runtime through APT cleanup.
 # PHP-FPM accepts a tmpfiles provider; the container does not boot systemd.
 # hadolint ignore=DL3008
-RUN --mount=type=bind,from=libxml_patch,source=/out,target=/tmp/libxml_patch,readonly \
+RUN --mount=type=bind,from=libxml_patch,source=/out,target=/tmp/libxml_patch,readonly --mount=type=bind,from=expat_patch,source=/out,target=/tmp/expat_patch,readonly --mount=type=bind,from=xorg_security,source=/out,target=/tmp/xorg_security,readonly --mount=type=bind,from=tiff_security,source=/out,target=/tmp/tiff_security,readonly --mount=type=bind,from=ncurses_security,source=/out,target=/tmp/ncurses_security,readonly --mount=type=bind,from=acl_security,source=/out,target=/tmp/acl_security,readonly --mount=type=bind,from=x11_security,source=/out,target=/tmp/x11_security,readonly --mount=type=bind,from=sqlite_security,source=/out,target=/tmp/sqlite_security,readonly --mount=type=bind,from=util_linux_security,source=/out,target=/tmp/util_linux_security,readonly \
     (cd /tmp/libxml_patch && sha256sum -c libxml2-patched.sha256) \
+    && (cd /tmp/expat_patch && sha256sum -c libexpat1-patched.sha256) \
+    && (cd /tmp/xorg_security && sha256sum -c xorg-packages.sha256) \
+    && (cd /tmp/tiff_security && sha256sum -c libtiff6-patched.sha256) \
+    && (cd /tmp/ncurses_security && sha256sum -c ncurses.sha256) \
+    && (cd /tmp/acl_security && sha256sum -c packages.sha256) \
+    && (cd /tmp/x11_security && sha256sum -c packages.sha256) \
+    && (cd /tmp/sqlite_security && sha256sum -c sqlite-package.sha256) \
+    && (cd /tmp/util_linux_security && sha256sum -c packages.sha256) \
     && apt-get -o APT::Update::Error-Mode=any update \
     && apt-get upgrade -y \
     && apt-get install -y --no-install-recommends \
@@ -78,6 +130,16 @@ RUN --mount=type=bind,from=libxml_patch,source=/out,target=/tmp/libxml_patch,rea
     nginx libnginx-mod-http-lua libnginx-mod-http-ndk \
     zip unzip \
     systemd-standalone-tmpfiles php8.4-fpm mount- \
+    /tmp/xorg_security/libfontenc1-rebuilt.deb /tmp/xorg_security/libxrender1-rebuilt.deb \
+    /tmp/tiff_security/libtiff6-patched.deb \
+    /tmp/ncurses_security/libncursesw6.deb /tmp/ncurses_security/libtinfo6.deb \
+    /tmp/ncurses_security/ncurses-base.deb /tmp/ncurses_security/ncurses-bin.deb \
+    /tmp/acl_security/libacl1.deb /tmp/x11_security/libx11-6.deb /tmp/x11_security/libx11-data.deb \
+    /tmp/sqlite_security/libsqlite3-0-rebuilt.deb \
+    /tmp/util_linux_security/bsdutils.deb /tmp/util_linux_security/libblkid1.deb /tmp/util_linux_security/liblastlog2-2.deb \
+    /tmp/util_linux_security/libmount1.deb /tmp/util_linux_security/libsmartcols1.deb /tmp/util_linux_security/libuuid1.deb \
+    /tmp/util_linux_security/login.deb /tmp/util_linux_security/util-linux.deb \
+    /tmp/expat_patch/libexpat1-patched.deb \
     /tmp/libxml_patch/libxml2-patched.deb \
     php8.4-curl \
     php8.4-xml \
@@ -88,6 +150,11 @@ RUN --mount=type=bind,from=libxml_patch,source=/out,target=/tmp/libxml_patch,rea
     libkpathsea6 libpotrace0 libwoff1 libxxhash0 libbrotli1 libfreetype6 libstdc++6 \
     tini \
     && dpkg-query -W libxml2 | grep -F "2.12.7+dfsg+really2.9.14-2.1+deb13u3+upmath2" \
+    && test "$(dpkg-query -W -f='${Version}' libexpat1)" = 2.11.0-2+upmath1 \
+    && test "$(dpkg-query -W -f='${Version}' libfontenc1)" = 1:1.1.10-1 \
+    && test "$(dpkg-query -W -f='${Version}' libxrender1)" = 1:0.9.13-1 \
+    && test "$(dpkg-query -W -f='${Version}' libtiff6)" = 4.7.2-1+upmath1 \
+    && apt-mark manual libsqlite3-0 liblastlog2-2 \
     && dpkg --audit \
     && php_version="$(dpkg-query -W -f='${Version}' php8.4-fpm)" \
     && if ! dpkg --compare-versions "$php_version" ge "$PHP_MIN_VERSION"; then echo "PHP package $php_version is older than required $PHP_MIN_VERSION" >&2; exit 1; fi \
@@ -109,8 +176,10 @@ COPY . .
 
 RUN composer install --no-dev --no-interaction --no-progress --prefer-dist --optimize-autoloader \
     && composer audit --locked --no-dev \
-    && apt-get purge -y composer zip unzip \
+    && apt-get purge -y composer zip unzip php8.4-curl libcurl4t64 \
     && apt-get autoremove -y \
+    && test "$(dpkg-query -W -f='${Version}' libsqlite3-0)" = 3.55.0-1+upmath1 \
+    && test "$(dpkg-query -W -f='${Version}' liblastlog2-2)" = 2.42.4-1+upmath1 \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/* /var/cache/apt/
 
@@ -124,6 +193,8 @@ RUN --mount=type=bind,from=node-build,source=/opt/node,target=/opt/node-build \
     && yarn cache clean \
     && rm -rf /tmp/yarn /root/.npm \
     && test "$(node --version)" = "v24.24.0" \
+    && ! command -v curl \
+    && test -z "$(find /usr /opt /var/www \( -type f -o -type l \) -name 'libcurl*.so*' -print)" \
     && ! command -v python3 \
     && ! command -v supervisord \
     && dpkg-query -W -f='${db:Status-Status}\n' systemd-standalone-tmpfiles | grep -qx installed \

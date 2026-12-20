@@ -30,6 +30,7 @@ jobs:
           persist-credentials: false
       - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
       - name: Build and load native image (no push)
+        id: native-build
         uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
         with:
           context: .
@@ -39,8 +40,13 @@ jobs:
       - name: Run isolated rendering and XML checks
         env:
           TEST_ARCH: ${{ matrix.arch }}
-        run: bash scripts/verify-container.sh upmath-ci:verify "$TEST_ARCH"
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p security-report
+          bash -x scripts/verify-container.sh upmath-ci:verify "$TEST_ARCH" 2>&1 | tee security-report/verify.log
       - name: Capture vulnerability report for the tested image
+        if: ${{ !cancelled() && steps.native-build.outcome == 'success' }}
         env:
           TEST_ARCH: ${{ matrix.arch }}
         shell: bash
@@ -67,7 +73,13 @@ jobs:
             --format json --output security-report/trivy.json upmath-ci:verify
           count=$(jq '[.Results[].Vulnerabilities[]?.VulnerabilityID] | unique | length' security-report/trivy.json)
           printf 'Raw distinct HIGH/CRITICAL findings: %s (review before release)\n' "$count" >> "$GITHUB_STEP_SUMMARY"
+      - name: Enforce the native image security gate
+        env:
+          TEST_ARCH: ${{ matrix.arch }}
+        shell: bash
+        run: bash scripts/gate-native-scan.sh security-report "$TEST_ARCH" "$(git rev-parse HEAD)"
       - name: Upload image-specific evidence
+        if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: upmath-security-${{ matrix.arch }}

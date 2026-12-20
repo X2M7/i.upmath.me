@@ -52,7 +52,39 @@ docker exec "$c" sh -exc '
     test "$(nsenter --version)" = "nsenter from util-linux 2.42.4"
     findmnt --version >/dev/null
     if command -v mount >/dev/null || command -v umount >/dev/null; then exit 1; fi
-    test -z "$(dpkg -V libacl1 libx11-6 libx11-data libexpat1 libtiff6 libfontenc1 libxrender1 libsqlite3-0)"
+    # Debian slim omits these specific non-runtime files. No checksum
+    # mismatch or missing runtime path is expected or accepted.
+    verification=$(dpkg -V libacl1 libx11-6 libx11-data libexpat1 libtiff6 libfontenc1 libxrender1 libsqlite3-0)
+    while IFS= read -r line; do
+        case "$line" in
+            "") ;;
+            "missing     /usr/share/doc/libacl1/changelog.Debian.gz"|\
+            "missing     /usr/share/doc/libacl1/changelog.gz"|\
+            "missing     /usr/share/doc/libx11-6/changelog.Debian.gz"|\
+            "missing     /usr/share/doc/libx11-6/changelog.gz"|\
+            "missing     /usr/share/lintian/overrides/libx11-6"|\
+            "missing     /usr/share/doc/libx11-data/changelog.Debian.gz"|\
+            "missing     /usr/share/doc/libx11-data/changelog.gz"|\
+            "missing     /usr/share/man/man5/Compose.5.gz"|\
+            "missing     /usr/share/man/man5/XCompose.5.gz"|\
+            "missing     /usr/share/doc/libexpat1/AUTHORS"|\
+            "missing     /usr/share/doc/libexpat1/changelog.Debian.gz"|\
+            "missing     /usr/share/doc/libexpat1/changelog.gz"|\
+            "missing     /usr/share/doc/libtiff6/changelog.Debian.gz"|\
+            "missing     /usr/share/doc/libtiff6/changelog.gz"|\
+            "missing     /usr/share/doc/libfontenc1/changelog.Debian.gz"|\
+            "missing     /usr/share/doc/libfontenc1/changelog.gz"|\
+            "missing     /usr/share/doc/libxrender1/changelog.Debian.gz"|\
+            "missing     /usr/share/doc/libxrender1/changelog.gz"|\
+            "missing     /usr/share/doc/libsqlite3-0/README.Debian"|\
+            "missing     /usr/share/doc/libsqlite3-0/changelog.Debian.gz"|\
+            "missing     /usr/share/doc/libsqlite3-0/changelog.gz"|\
+            "missing     /usr/share/doc/libsqlite3-0/changelog.html.gz") ;;
+            *) printf "%s\n" "$line" >&2; exit 1 ;;
+        esac
+    done <<UPMATH_DPKG_VERIFICATION
+$verification
+UPMATH_DPKG_VERIFICATION
     # These findings originate in a source package but refer to programs
     # and modules that are not shipped in the final runtime image.
     test -z "$(find /usr /opt /var/www \( -type f -o -type l \) \( -name dpkg-source -o -name systemd-homed -o -name krb5kdc -o -name cupsd -o -path "*/cups/backend/ipp" -o -path "*/cups/backend/ipps" -o -path "*/Archive/Tar.pm" -o -path "*/Archive/Tar/*" \) -print)"

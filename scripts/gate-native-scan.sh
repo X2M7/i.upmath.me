@@ -40,8 +40,8 @@ def verified_backport:
   or (.VulnerabilityID == "CVE-2026-52490" and .PkgName == "libtiff6" and .InstalledVersion == "4.7.2-1+upmath1")
   or (.VulnerabilityID == "CVE-2026-54369" and .PkgName == "libacl1" and .InstalledVersion == "2.4.0-1+upmath1")
   or (.VulnerabilityID == "CVE-2026-88806" and (.PkgName | IN("libx11-6","libx11-data")) and .InstalledVersion == "2:1.8.12-1+upmath1")
-  or ((.VulnerabilityID | IN("CVE-2026-119373","CVE-2026-119374","CVE-2026-119379","CVE-2026-119586"))
-    and .PkgName == "libsqlite3-0" and .InstalledVersion == "3.55.0-1")
+  or ((.VulnerabilityID | IN("CVE-2026-119373","CVE-2026-119374","CVE-2026-119379","CVE-2026-119586","CVE-2026-154739","CVE-2026-154740","CVE-2026-154741","CVE-2026-154742"))
+    and .PkgName == "libsqlite3-0" and .InstalledVersion == "3.55.0-1+upmath1")
   or ((.VulnerabilityID | IN("CVE-2026-76642","CVE-2026-78408","CVE-2026-78409","CVE-2026-78410"))
     and (
       ((.PkgName | IN("libblkid1","liblastlog2-2","libmount1","libsmartcols1","libuuid1","util-linux"))

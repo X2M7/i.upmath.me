@@ -178,7 +178,7 @@ RUN composer install --no-dev --no-interaction --no-progress --prefer-dist --opt
     && composer audit --locked --no-dev \
     && apt-get purge -y composer zip unzip php8.4-curl libcurl4t64 \
     && apt-get autoremove -y \
-    && test "$(dpkg-query -W -f='${Version}' libsqlite3-0)" = 3.55.0-1 \
+    && test "$(dpkg-query -W -f='${Version}' libsqlite3-0)" = 3.55.0-1+upmath1 \
     && test "$(dpkg-query -W -f='${Version}' liblastlog2-2)" = 2.42.4-1+upmath1 \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/* /var/cache/apt/

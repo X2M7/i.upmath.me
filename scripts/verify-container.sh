@@ -42,7 +42,7 @@ docker exec "$c" sh -exc '
         test "$(dpkg-query -W -f="\${Version}" "$p")" = "2:1.8.12-1+upmath1"
     done
     ldd /usr/bin/rsvg-convert | grep -q "libX11.so.6 => /"
-    test "$(dpkg-query -W -f="\${Version}" libsqlite3-0)" = "3.55.0-1"
+    test "$(dpkg-query -W -f="\${Version}" libsqlite3-0)" = "3.55.0-1+upmath1"
     ldd /usr/lib/*/liblastlog2.so.2 | grep -q "libsqlite3.so.0 => /"
     for p in libblkid1 liblastlog2-2 libmount1 libsmartcols1 libuuid1 util-linux; do
         test "$(dpkg-query -W -f="\${Version}" "$p")" = "2.42.4-1+upmath1"

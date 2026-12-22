@@ -6,6 +6,19 @@ Service for generating nice **SVG pictures from LaTeX equations** for web.
 - Upstream project: https://github.com/parpalak/i.upmath.me
 - This fork: https://github.com/X2M7/i.upmath.me
 
+## Contributors
+
+| Contributor | Contributions |
+| --- | --- |
+| [<img src="https://avatars.githubusercontent.com/u/9402484?s=64&amp;v=4" width="32" height="32" align="middle" alt=""> @parpalak](https://github.com/parpalak) | Created the original Upmath renderer and its LaTeX-to-SVG pipeline. |
+| [<img src="https://avatars.githubusercontent.com/u/239118790?s=64&amp;v=4" width="32" height="32" align="middle" alt=""> @X2M7](https://github.com/X2M7) | Maintains this fork and added Chinese typesetting, JPEG output and formula caching improvements. |
+| [<img src="https://avatars.githubusercontent.com/u/5670917?s=64&amp;v=4" width="32" height="32" align="middle" alt=""> @Herbrant](https://github.com/Herbrant) | Added the initial Dockerfile and GitHub Actions workflow for Docker images. |
+| [<img src="https://avatars.githubusercontent.com/u/1428088?s=64&amp;v=4" width="32" height="32" align="middle" alt=""> @jonaprieto](https://github.com/jonaprieto) | Corrected the README. |
+
+`UpMath Build` also contributed [native TeX Live builds](https://github.com/X2M7/i.upmath.me/commit/8db5ab0ef121c3a457b4d350f085f32998b1d7d2) and [image verification](https://github.com/X2M7/i.upmath.me/commit/da88f75ae7b717f9a270de548d0ff7315b5f3c76) for amd64 and arm64.
+
+[View the contribution graph on GitHub](https://github.com/X2M7/i.upmath.me/graphs/contributors)
+
 ---
 
 ## Run with Docker

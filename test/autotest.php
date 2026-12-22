@@ -52,34 +52,22 @@ foreach ([$httpDir, $cliDir] as $dir) {
 	}
 }
 
-$port = getenv('NODE_PORT') ?: '8800';
-$service = new Process(['node', __DIR__ . '/../src/http-svgo.js'], null, ['NODE_PORT' => $port], null, 10);
-$service->start();
-
-try {
-	if (!$service->waitUntil(static fn(string $type, string $output): bool =>
-		$type === Process::OUT && str_contains($output, 'HTTP SVGO Server is running')
-	)) {
-		throw new RuntimeException('Could not start HTTP SVGO: ' . $service->getErrorOutput());
+$svgoUrl = 'http://127.0.0.1:' . (defined('HTTP_SVGO_PORT') ? HTTP_SVGO_PORT : '8800') . '/';
+echo "\n", 'Using HTTP SVGO at ', $svgoUrl, "\n";
+foreach (glob('result/*.svg') as $input) {
+	$name = basename($input);
+	$context = stream_context_create(['http' => [
+		'method' => 'POST',
+		'header' => 'Content-Type: image/svg+xml',
+		'content' => file_get_contents($input),
+		'timeout' => 5,
+	]]);
+	$svg = file_get_contents($svgoUrl, false, $context);
+	if ($svg === false || $svg === '' || file_put_contents($httpDir . $name, $svg) === false) {
+		throw new RuntimeException('HTTP SVGO failed for ' . $name . ' at ' . $svgoUrl);
 	}
 
-	foreach (glob('result/*.svg') as $input) {
-		$name = basename($input);
-		$context = stream_context_create(['http' => [
-			'method' => 'POST',
-			'header' => 'Content-Type: image/svg+xml',
-			'content' => file_get_contents($input),
-			'timeout' => 5,
-		]]);
-		$svg = file_get_contents('http://127.0.0.1:' . $port . '/', false, $context);
-		if ($svg === false || $svg === '' || file_put_contents($httpDir . $name, $svg) === false) {
-			throw new RuntimeException('HTTP SVGO failed for ' . $name);
-		}
-
-		(new Process([SVGO_PATH . '/svgo', '-i', $input, '-o', $cliDir . $name], null, null, null, 10))->mustRun();
-	}
-} finally {
-	$service->stop();
+	(new Process([SVGO_PATH . '/svgo', '-i', $input, '-o', $cliDir . $name], null, null, null, 10))->mustRun();
 }
 
 // SVGO rounds SVG coordinates, which can slightly change antialiased edges.

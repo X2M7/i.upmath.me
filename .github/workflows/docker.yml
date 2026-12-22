@@ -46,7 +46,28 @@ jobs:
           tags: ${{ env.IMAGE_NAME }}:test
 
       - name: Run tests
-        run: docker run --entrypoint bash ${{ env.IMAGE_NAME }}:test -c "cd test/ && php autotest.php"
+        run: |
+          docker run --rm --entrypoint bash "${IMAGE_NAME}:test" -ec '
+            node src/http-svgo.js &
+            svgo_pid=$!
+            for attempt in {1..100}; do
+              kill -0 "$svgo_pid"
+              if (</dev/tcp/127.0.0.1/8800) 2>/dev/null; then
+                cd test
+                exec php autotest.php
+              fi
+              sleep 0.1
+            done
+            echo "HTTP SVGO did not start on port 8800" >&2
+            exit 1
+          '
+
+      - name: Smoke test HTTP endpoints
+        run: |
+          container=$(docker run --detach --publish 127.0.0.1::80 "${IMAGE_NAME}:test")
+          trap 'status=$?; if [ "$status" -ne 0 ]; then docker logs "$container"; fi; docker rm --force "$container" >/dev/null' EXIT
+          address=$(docker port "$container" 80/tcp)
+          python3 test/http-smoke.py "http://${address}"
 
       - name: Build and push Docker image
         uses: docker/build-push-action@v5

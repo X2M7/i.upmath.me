@@ -40,17 +40,18 @@ readonly class Tester
 		}
 	}
 
-	public function compareResults(string $expectedDir): bool
+	public function compareResults(string $expectedDir, ?string $resultDir = null, float $maxColorError = 0.0): bool
 	{
+		$resultDir ??= $this->outDir;
 		$ok = true;
 		foreach (glob($this->srcTemplate) as $testFilename) {
 			$fileName        = basename($testFilename, '.tex');
-			$resultContent   = $this->convertSvgToPng($this->outDir . $fileName . '.svg');
+			$resultContent   = $this->convertSvgToPng($resultDir . $fileName . '.svg');
 			$expectedContent = $this->convertSvgToPng($expectedDir . $fileName . '.svg');
-			if ($resultContent !== $expectedContent && ($diff = $this->diffPngImages($expectedContent, $resultContent)) > 0) {
-				file_put_contents($this->outDir . $fileName . '.expected.png',  $expectedContent);
-				file_put_contents($this->outDir . $fileName . '.result.png',  $resultContent);
-				file_put_contents($this->outDir . $fileName . '.diff.png',  $this->createDiffImage($expectedContent, $resultContent));
+			if ($resultContent !== $expectedContent && ($diff = $this->diffPngImages($expectedContent, $resultContent)) > $maxColorError) {
+				file_put_contents($resultDir . $fileName . '.expected.png',  $expectedContent);
+				file_put_contents($resultDir . $fileName . '.result.png',  $resultContent);
+				file_put_contents($resultDir . $fileName . '.diff.png',  $this->createDiffImage($expectedContent, $resultContent));
 				echo 'Failed: ', $fileName, "\n";
 				echo "\tDiff: ", $diff, "\n";
 //				echo "\tResult: ", file_get_contents($this->outDir . $fileName . '.svg'), "\n";
@@ -71,11 +72,15 @@ readonly class Tester
 
 	private function convertSvgToPng(string $svgFileName): string
 	{
-		$command = sprintf($this->svg2pngCommand, $svgFileName);
+		$command = sprintf($this->svg2pngCommand, escapeshellarg($svgFileName));
 		ob_start();
-		passthru($command);
+		passthru($command, $exitCode);
+		$content = ob_get_clean();
+		if ($exitCode !== 0 || $content === false || $content === '') {
+			throw new \RuntimeException('Could not rasterize ' . $svgFileName);
+		}
 
-		return ob_get_clean();
+		return $content;
 	}
 
 	private function diffPngImages(string $content1, string $content2): float
@@ -92,17 +97,25 @@ readonly class Tester
 			return 999;
 		}
 
-		// Сравниваем пиксели
-		$differentPixels = 0;
+		imagepalettetotruecolor($image1);
+		imagepalettetotruecolor($image2);
+		$totalColorError = 0;
 		for ($x = 0; $x < $width1; $x++) {
 			for ($y = 0; $y < $height1; $y++) {
-				if (imagecolorat($image1, $x, $y) !== imagecolorat($image2, $x, $y)) {
-					$differentPixels++;
+				$color1 = imagecolorat($image1, $x, $y);
+				$color2 = imagecolorat($image2, $x, $y);
+				if ($color1 === $color2) {
+					continue;
 				}
+				$totalColorError += max(
+					abs((($color1 >> 16) & 255) - (($color2 >> 16) & 255)),
+					abs((($color1 >> 8) & 255) - (($color2 >> 8) & 255)),
+					abs(($color1 & 255) - ($color2 & 255))
+				);
 			}
 		}
 
-		return $differentPixels / ($width1 * $height1);
+		return $totalColorError / (255 * $width1 * $height1);
 	}
 
 	private function createDiffImage(string $content1, string $content2): string

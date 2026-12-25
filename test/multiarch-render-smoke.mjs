@@ -11,6 +11,7 @@ const compressed = formula => '/svgb/' + deflateRawSync(formula).toString('base6
 
 for (const [name, path] of [
   ['math /svg', plain(math)],
+  ['equation /svg', plain('x^2+y^2=z^2')],
   ['CJK /svgb', compressed(chinese)],
   ['TikZ /svgb', compressed(tikz)],
 ]) {
@@ -18,7 +19,7 @@ for (const [name, path] of [
   assert.equal(response.status, 200, name);
   assert.match(response.headers.get('content-type') ?? '', /^image\/svg\+xml\b/i, name);
   const svg = await response.text();
-  assert.match(svg, /<svg[\s>]/, name);
+  assert.match(svg, /<svg\b[^>]*\bxmlns=["']http:\/\/www\.w3\.org\/2000\/svg["']/, name);
   assert.match(svg, /<(?:path|use|circle|ellipse|polygon|line|polyline|rect|text|image)[\s>]/, name);
   console.log(name + ': OK');
 }

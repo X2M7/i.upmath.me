@@ -99,10 +99,17 @@ the exact images it verifies. It does not publish or deploy. To repeat the
 HTTP checks against a disposable test container (the fixture writes its cache):
 
 ```bash
+docker exec upmath-test chown www-data:www-data test/log test/result
+docker exec --user www-data upmath-test php test/autotest.php --svgo-only
 docker exec upmath-test node test/http-delivery-smoke.mjs
 docker exec --user www-data upmath-test php test/cache-fixture.php
 docker exec upmath-test node test/cache-contract-smoke.mjs http://127.0.0.1
 ```
+
+The SVGO check compares both HTTP and CLI output with the reference images
+independently of TeX Live. For a disposable container with port 80 mapped to
+localhost:8080, run `python3 test/http-smoke.py http://127.0.0.1:8080` from
+the host to check the editor, SVG and PNG endpoints.
 
 A separate release must pass the security review against its exact image
 digests. If the image is rebuilt, rerun the checks and scan it again; package
@@ -154,7 +161,7 @@ Keep the release and installer checksum in
 1. [TeX Live](https://www.tug.org/texlive/quickinstall.html) (recommended full installation).
 2. `nginx` web server with [ngx_http_lua_module](https://github.com/openresty/lua-nginx-module) (Debian example: `nginx-extras`).
 3. `php-fpm`. `proc_open()` must be enabled.
-4. Node.js and frontend tools: `npm`, `yarn`, `grunt-cli`.
+4. Node.js 24 and Yarn Classic (1.22.22).
 5. `ghostscript` (used internally by `dvisvgm` TeX component).
 6. Raster output: install `rsvg-convert` for PNG and JPEG, and enable PHP GD with JPEG support for JPEG output. `optipng` and `pngout` are optional PNG optimizers.
 
@@ -165,9 +172,9 @@ Deploy files:
 ```bash
 git clone https://github.com/X2M7/i.upmath.me.git
 cd i.upmath.me
-yarn install
+yarn install --frozen-lockfile
 composer install
-grunt
+yarn build
 ```
 
 Create the site config file:

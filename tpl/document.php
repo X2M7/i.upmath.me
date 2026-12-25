@@ -1,6 +1,7 @@
 <?php
 
 /** @var bool $hasDvisvgmOption */
+/** @var bool $useKotex */
 /** @var string $documentContent */
 /** @var \S2\Tex\Tpl\PackageCollection $extraPackages */
 
@@ -17,9 +18,10 @@
 \usepackage[paperwidth=180in,paperheight=180in]{geometry}
 \batchmode
 
-% 注意我们添加了这两行
 \usepackage[utf8]{inputenc}
+<?php if (!$useKotex) { ?>
 \usepackage{CJKutf8}
+<?php } ?>
 
 \usepackage{amsmath}
 \usepackage{amssymb}
@@ -28,13 +30,10 @@
 \newcommand{\R}{\mathbb{R}}
 \newcommand{\lt}{<}
 \newcommand{\gt}{>}
+% Keep the standard integral glyph while adding esint's extended symbols.
+\let\upmathintop\intop
 \usepackage{esint}
-
-% Conditional definitions
-\providecommand{\tg}{\operatorname{tg}}
-\providecommand{\ctg}{\operatorname{ctg}}
-\providecommand{\arctg}{\operatorname{arctg}}
-\providecommand{\arcctg}{\operatorname{arcctg}}
+\let\intop\upmathintop
 
 \usepackage[verbose]{newunicodechar}
 
@@ -97,12 +96,21 @@ echo $extraPackages->getCode();
 \setlength{\belowdisplayskip}{0pt}
 
 \begin{document}
-\begin{CJK}{UTF8}{gbsn} % 注意我们添加了这一行
+% Russian babel defines these operators at the start of the document.
+\providecommand{\tg}{\operatorname{tg}}
+\providecommand{\ctg}{\operatorname{ctg}}
+\providecommand{\arctg}{\operatorname{arctg}}
+\providecommand{\arcctg}{\operatorname{arcctg}}
+<?php if (!$useKotex) { ?>
+\begin{CJK}{UTF8}{gbsn}
+<?php } ?>
 <?php
 foreach (['newwrite', 'openout'] as $disabledCommand) {
         echo '\\renewcommand{\\' . $disabledCommand . '}{\\errmessage{Command \\noexpand\\' . $disabledCommand . ' is disabled}}', "\n";
 }
 ?>
 <?php echo $documentContent; ?>
-\end{CJK}% 注意我们添加了这一行
+<?php if (!$useKotex) { ?>
+\end{CJK}
+<?php } ?>
 \end{document}

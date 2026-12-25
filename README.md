@@ -96,18 +96,19 @@ passes checks. Do not clear the entire CDN cache as part of a routine deployment
 The native Docker CI checks the homepage, generated JavaScript and cache
 behavior in isolated containers, and saves raw vulnerability scan results for
 the exact images it verifies. It does not publish or deploy. To repeat the
-HTTP checks against a disposable test container (the fixture writes its cache):
+rendering and HTTP checks against a disposable container (the fixture writes its cache):
 
 ```bash
-docker exec upmath-test chown www-data:www-data test/log test/result
-docker exec --user www-data upmath-test php test/autotest.php --svgo-only
+docker exec upmath-test chown www-data:www-data test/log test/result test/tmp
+docker exec --user www-data upmath-test php test/autotest.php
 docker exec upmath-test node test/http-delivery-smoke.mjs
 docker exec --user www-data upmath-test php test/cache-fixture.php
 docker exec upmath-test node test/cache-contract-smoke.mjs http://127.0.0.1
 ```
 
-The SVGO check compares both HTTP and CLI output with the reference images
-independently of TeX Live. For a disposable container with port 80 mapped to
+The full test compares the rendered TeX and both SVGO outputs (HTTP and CLI)
+with the reference images. Use `--svgo-only` to test just the optimizers on
+the reference SVGs. For a disposable container with port 80 mapped to
 localhost:8080, run `python3 test/http-smoke.py http://127.0.0.1:8080` from
 the host to check the editor, SVG and PNG endpoints.
 
@@ -223,6 +224,9 @@ And wrap document content with:
 
 - `\begin{CJK}{UTF8}{gbsn}`
 - `\end{CJK}`
+
+Formulas containing Hangul use `kotex` instead, so the Chinese font does not
+override the Korean glyphs.
 
 You can add more LaTeX packages by appending additional `\usepackage{...}` lines in `document.php`.
 

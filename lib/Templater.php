@@ -115,7 +115,8 @@ class Templater implements TemplaterInterface
 			$extraPackages->add('babel', new Package('babel', ['russian']));
 		}
 
-		if (preg_match('#[\x{1100}-\x{11FF}\x{3130}-\x{318F}\x{A960}-\x{A97C}\x{AC00}-\x{D7AF}\x{D7B0}-\x{D7FF}\x{3200}-\x{321E}\x{3260}-\x{327F}]#u', $formula)) {
+		$useKotex = preg_match('#[\x{1100}-\x{11FF}\x{3130}-\x{318F}\x{A960}-\x{A97C}\x{AC00}-\x{D7AF}\x{D7B0}-\x{D7FF}\x{3200}-\x{321E}\x{3260}-\x{327F}]#u', $formula) === 1;
+		if ($useKotex) {
 			$extraPackages->add('kotex', new Package('kotex'));
 		}
 

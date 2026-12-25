@@ -38,6 +38,8 @@ done
 [[ "$(docker exec "$container" uname -m)" == "$machine" ]]
 docker exec --user www-data "$container" /opt/texlive/bin/latex --version
 docker exec --user www-data "$container" /opt/texlive/bin/dvisvgm --version
+docker exec "$container" chown www-data:www-data test/log test/result test/tmp
+docker exec --user www-data "$container" php test/autotest.php
 docker exec "$container" node --test test/latex-smoke.mjs
 docker exec "$container" node test/multiarch-render-smoke.mjs
 docker exec --user www-data "$container" php test/cache-fixture.php

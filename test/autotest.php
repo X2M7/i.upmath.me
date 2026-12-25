@@ -33,7 +33,8 @@ define('SVG2PNG_COMMAND', 'rsvg-convert %1$s -z 4 -b white'); // stdout, 4x zoom
 echo "\n", 'Using ', TEX_PATH, "\n\n";
 
 $templater = new Templater(TPL_DIR);
-$renderer  = new Renderer($templater, $tmpDir, TEX_PATH, LATEX_COMMAND, DVISVG_COMMAND);
+// Give offline TeX fixtures extra time on slow runners, without changing web requests.
+$renderer  = new Renderer($templater, $tmpDir, TEX_PATH, LATEX_COMMAND, DVISVG_COMMAND, latexTimeout: 45);
 $renderer
 	->setLogger(new Logger('log/'))
 	->setIsDebug($isDebug)

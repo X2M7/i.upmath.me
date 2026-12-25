@@ -34,7 +34,8 @@ class Renderer implements RendererInterface
 		string             $tmpDir,
 		string             $texPath,
 		string             $latexCommand,
-		string             $svgCommand
+		string             $svgCommand,
+		private readonly int $latexTimeout = 8
 	) {
 		$this->templater    = $templater;
 		$this->tmpDir       = $tmpDir;
@@ -105,7 +106,7 @@ class Renderer implements RendererInterface
 			$workDir,
 			$this->processEnvironment($workDir)
 		);
-		$process->setTimeout(8);
+		$process->setTimeout($this->latexTimeout);
 
 		try {
 			$exitCode = Helper::newRelicProfileDataStore(

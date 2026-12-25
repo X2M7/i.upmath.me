@@ -96,8 +96,8 @@ UPMATH_DPKG_VERIFICATION
 '
 docker exec --user www-data "$c" php test/xml-functional.php
 docker exec --user www-data "$c" php test/jpeg-smoke.php
-docker exec "$c" chown www-data:www-data test/log test/result
-docker exec --user www-data "$c" php test/autotest.php --svgo-only
+docker exec "$c" chown www-data:www-data test/log test/result test/tmp
+docker exec --user www-data "$c" php test/autotest.php
 docker exec "$c" node test/multiarch-render-smoke.mjs
 docker exec "$c" node test/raster-render-smoke.mjs
 docker exec "$c" node test/http-delivery-smoke.mjs
